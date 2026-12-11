@@ -171,7 +171,7 @@ export default function Calendar() {
       let end = ds
       if (ds < range.start) { start = ds; end = range.start }
       else if (ds === range.start) {
-        setStatus({ state: 'error', msg: 'The guest room is booked for at least one night. Pick a later check-out date. For a day visit in your own room, use Sign in a guest.' })
+        setStatus({ state: 'error', msg: 'The guest room is booked for at least one night. Pick a later check-out date.', dayVisitHint: true })
         return
       }
 
@@ -474,7 +474,10 @@ export default function Calendar() {
         )}
 
         {status.state === 'error' && !range.end && (
-          <div className="banner error" style={{ marginTop: 12 }}>{status.msg}</div>
+          <div className="banner error" style={{ marginTop: 12 }}>
+            {status.msg}
+            {status.dayVisitHint && <> For a day visit in your own room, use <Link to="/add">Sign in a guest</Link>.</>}
+          </div>
         )}
       </div>
 
