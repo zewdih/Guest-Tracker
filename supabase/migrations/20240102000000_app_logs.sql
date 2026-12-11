@@ -12,7 +12,7 @@ create table if not exists public.app_logs (
 );
 
 -- Index for querying recent errors
-create index app_logs_level_time on public.app_logs (level, logged_at desc);
+create index if not exists app_logs_level_time on public.app_logs (level, logged_at desc);
 
 -- Auto-delete logs older than 30 days to keep the table small
 -- (run via pg_cron if available, or manually)
