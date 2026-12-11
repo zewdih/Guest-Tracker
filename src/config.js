@@ -20,7 +20,7 @@ export const MANAGER_EMAIL = 'zewditu9@gmail.com'
 // Pause guest room booking for members. When true, the "Book the guest room"
 // and "Log a cleaning" buttons are greyed out and those pages are closed. The House Manager
 // can still book while signed in, and members can still cancel bookings.
-export const GUEST_ROOM_PAUSED = true
+export const GUEST_ROOM_PAUSED = false
 
 // Manager dashboard lists show this many rows, then a "Show all" button.
 export const LIST_PREVIEW_COUNT = 5
