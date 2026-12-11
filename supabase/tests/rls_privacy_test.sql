@@ -3,7 +3,7 @@
 --  "Are the doors locked for the right people?"
 -- =====================================================================
 begin;
-select plan(9);
+select plan(13);
 
 -- ----- SCHEMA: member_feed exposes NO guest details -----
 
@@ -95,6 +95,44 @@ select ok(
       and policyname = 'managers only - guests'
   ),
   'guests table has manager-only policy'
+);
+
+-- ----- ROLES: a client cannot make itself a manager -----
+
+insert into auth.users (id, email)
+values ('00000000-0000-0000-0000-0000000000aa', 'someone@example.com'),
+       ('00000000-0000-0000-0000-0000000000bb', 'zewditu9@gmail.com');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa","role":"authenticated"}';
+insert into public.profiles (id, display_name, role)
+values ('00000000-0000-0000-0000-0000000000aa', 'Someone', 'manager');
+
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000bb","role":"authenticated"}';
+insert into public.profiles (id, display_name)
+values ('00000000-0000-0000-0000-0000000000bb', 'Manager');
+reset role;
+
+select is(
+  (select role from public.profiles where id = '00000000-0000-0000-0000-0000000000aa'),
+  'member',
+  'a client asking for manager is saved as member'
+);
+
+select is(
+  (select role from public.profiles where id = '00000000-0000-0000-0000-0000000000bb'),
+  'manager',
+  'the manager email is still promoted'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.lookup_active_visit(text)', 'execute'),
+  'anon cannot call lookup_active_visit()'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.confirm_checkout(text)', 'execute'),
+  'anon cannot call confirm_checkout()'
 );
 
 select * from finish();

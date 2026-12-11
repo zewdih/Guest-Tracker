@@ -92,6 +92,30 @@ drop policy if exists "create own profile" on public.profiles;
 create policy "create own profile" on public.profiles
   for insert with check (id = auth.uid());
 
+-- The database picks the role, not the client: the manager email is a
+-- manager, any other signed-in or anonymous client is a member.
+create or replace function public.auto_promote_manager()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from auth.users
+             where id = new.id and lower(email) = 'zewditu9@gmail.com') then
+    new.role := 'manager';
+  elsif coalesce(auth.role(), '') in ('anon', 'authenticated') then
+    new.role := 'member';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists promote_manager on public.profiles;
+create trigger promote_manager
+  before insert on public.profiles
+  for each row execute function public.auto_promote_manager();
+
 -- You may rename yourself, but you cannot promote yourself to manager.
 drop policy if exists "update own profile (not role)" on public.profiles;
 create policy "update own profile (not role)" on public.profiles
@@ -645,7 +669,8 @@ begin
 end;
 $$;
 
-grant execute on function public.lookup_active_visit(text) to anon, authenticated;
+-- Unused by the app: not callable by clients.
+revoke execute on function public.lookup_active_visit(text) from public, anon, authenticated;
 
 -- Confirm checkout: guest marks their cleanup as done.
 create or replace function public.confirm_checkout(p_phone text)
@@ -684,7 +709,8 @@ begin
 end;
 $$;
 
-grant execute on function public.confirm_checkout(text) to anon, authenticated;
+-- Unused by the app: not callable by clients.
+revoke execute on function public.confirm_checkout(text) from public, anon, authenticated;
 
 
 -- ---------------------------------------------------------------------
