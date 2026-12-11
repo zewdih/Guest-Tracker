@@ -1,110 +1,120 @@
-# Afro House Guest Tracker
+# Tap In — Afro House Guest Tracker
 
-A small, privacy-first guest tracker for the house. Two views over the same info:
+A small, privacy-first guest tracker for the house, built with React and Supabase and hosted on Netlify.
 
-- **Lobby board** (any member): friendly heads-up like *"Zewdi has a guest staying through Friday."* No names, no numbers.
-- **Manager dashboard** (1–3 people): the real registry — guest names, phones, repeat visits, auto status flags, and an emergency roster.
+Live site: https://tap-in-afro-house.netlify.app/
 
-The private stuff lives in a locked database drawer (Supabase) and is **never sent to a member's browser** — not hidden, actually withheld at the source.
+## What it does
 
----
+There are two separate kinds of guest stay:
 
-## What you'll set up (about 20 minutes, no coding)
+- **Door form** (`/add`): a guest staying in the host's own room. No login.
+- **Guest room calendar** (`/calendar`): booking the shared guest room. No login. Only these stays have the cleanup agreement and cleaning log.
 
-You need two free accounts: **Supabase** (the locked drawer) and **Netlify** (puts the website online). Follow these in order.
-
-### Step 1 — Create the Supabase project
-1. Go to supabase.com, sign up, click **New project**. Pick any name and a strong database password (save it somewhere).
-2. Wait ~2 minutes for it to finish setting up.
-
-### Step 2 — Build the database
-1. In your project, open **SQL Editor** (left sidebar) → **New query**.
-2. Open the file `supabase/schema.sql` from this folder, copy everything, paste it in, and click **Run**.
-3. You should see "Success." That just built all the tables, the privacy rules, the lobby board, and the auto-counting.
-
-### Step 3 — Grab your two keys
-1. Go to **Project Settings → API**.
-2. Copy the **Project URL** and the **anon public** key.
-   - The anon key is *meant* to be public — it's safe in the website. Your data is protected by the rules from Step 2, not by hiding this key.
-3. In this folder, make a copy of `.env.example` named `.env`, and paste your two values in.
-
-### Step 4 — Turn on email sign-in
-1. In Supabase: **Authentication → Providers → Email** — make sure it's on (it is by default). Magic links work out of the box.
-2. Later, after Step 6, come back to **Authentication → URL Configuration** and add your Netlify web address as a **Site URL** and **Redirect URL** so sign-in links land on the live site.
-
-### Step 5 — Add the house members
-Members create their own accounts simply by signing in once (the app makes them a "member" automatically). To **make someone a manager**:
-1. Have them sign in once at the site so their account exists.
-2. In Supabase: **Table Editor → profiles**, find their row, change `role` from `member` to `manager`, save.
-3. Tip: you can also tidy `display_name` here (e.g. change "zewditu9" to "Zewdi").
-
-### Step 6 — Put it online with Netlify
-1. Go to netlify.com, sign up.
-2. Easiest path: **Add new site → Deploy manually**, then drag this whole project folder in. (Or connect it from GitHub if you prefer.)
-3. In Netlify: **Site configuration → Environment variables**, add the same two values from your `.env`:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-4. Trigger a deploy. Netlify gives you an `https://…netlify.app` address. Netlify provides HTTPS automatically.
-5. Go back to **Step 4.2** and register that address in Supabase.
-
-### Step 7 — Make the door QR code
-The intake form lives at **`your-site.netlify.app/add`**. Make a free QR code pointing to that link, print it, and post it by the front door. Scanning it opens the sign-in-a-guest form. No login needed there.
-
----
-
-## The privacy test (do this once)
-
-This proves a regular member truly can't see private info:
-1. Sign in as a plain member (not a manager).
-2. Open the lobby board.
-3. In your browser, right-click → **Inspect → Network** tab, then reload.
-4. Click the `member_feed` request and read its response. You'll see host names and dates **only** — no guest names, no phone numbers. They never leave the server for a member.
-
----
+| Page | Who it's for | What it does |
+|---|---|---|
+| `/` | Everyone | Home screen with links to everything below |
+| `/add` | Hosts | Sign in a guest at the door |
+| `/calendar` | Hosts | Book or cancel the guest room |
+| `/clean` | Hosts | Log a guest room cleaning with a photo |
+| `/feed` | Everyone | Lobby board: guest counts, host names and guest room status |
+| `/login` | House President / House Manager | Sign in with email and password |
+| `/manager` | House Manager | Guest registry, emergency roster, monthly stats, bookings, cleaning approvals and history |
 
 ## Everyday use
 
-- **Hosting a guest?** Scan the door QR (or visit `/add`), pick your name, enter the guest, done.
-- **Members** see the lobby board after signing in.
-- **Managers** see the registry, the emergency roster (everyone in the house right now), and this month's night totals. Statuses count themselves:
-  - **Casual** — under 5 nights this month
-  - **Extended** — 5+ nights this month (short visits add up)
-  - **Overstay** — more than 7 nights straight (reference fine $43/night to the host; the app only flags it, never charges)
+**Hosting a guest in your room?** Scan the door QR code (or visit `/add`), pick your name, enter your guest, check the review screen and complete the check-in.
 
----
+**Booking the guest room?**
+1. Pick your dates. Booking needs at least a day's notice; a signed-in House Manager can book same-day.
+2. Fill in your details and agree to the cleanup checklist.
+3. Clean the room within 48 hours of your guest leaving, or before the next booking, whichever comes first.
+4. Log the cleaning at `/clean` using your booking email.
+5. The House Manager approves it, or sends it back to be redone. The app doesn't send a notification, so the House Manager tells you.
 
-## Two settings you can change (in `src/config.js`)
+**Stay statuses** are counted automatically:
+- **Casual:** under 5 nights this month
+- **Extended:** 5 or more nights this month (short visits add up)
+- **Overstay:** a single visit of more than 7 nights (the reference fine is $43 a night to the host; the app only flags it)
 
-- `SHOW_HOST_NAMES` — currently **true** (lobby board says "Reyna has a guest…"). Flip to `false` for a quieter board that shows counts only, no names. One-line change.
-- `OVERSTAY_FINE_PER_NIGHT` — display reference only.
+## Privacy
 
----
+- Guest names and phone numbers are protected by database rules, not just hidden on screen.
+- The lobby board shows counts and host names only.
+- Cancelling a booking or logging a cleaning uses your booking email, and shows the guest name on your own bookings.
+- By council decision, **approved** cleaning photos and the host's name are public on the lobby board. Pending, sent-back and overdue cleanings are visible only to managers.
 
-## Run it on your own computer first (optional)
+To check the lobby board yourself: open `/feed`, open your browser's **Network** tab, reload, and read the `lobby_feed` response. It has host names and dates, with no guest names or numbers.
 
-If you want to preview before deploying:
-```
+## Settings
+
+All in `src/config.js`:
+
+| Setting | What it does |
+|---|---|
+| `GUEST_ROOM_PAUSED` | `true` closes guest room booking and the cleaning log to members. A signed-in House Manager can still use both, and members can still cancel. |
+| `SHOW_HOST_NAMES` | `false` shows counts only on the "Who's around" list |
+| `MANAGER_EMAIL` | The House Manager's email |
+| `CLEANUP_STEPS` | The cleanup checklist hosts agree to |
+| `OVERSTAY_FINE_PER_NIGHT` | Display reference only |
+| `LIST_PREVIEW_COUNT` | Rows shown on manager lists before "Show all" |
+| `DASHBOARD_REFRESH_INTERVAL` | How often the manager dashboard refreshes |
+
+A changed setting reaches the live site after it's pushed to `main`.
+
+## Run it on your computer
+
+```bash
 npm install
-npm run dev
+cp .env.example .env.local   # then paste in your Supabase URL and anon key
+npm run dev                  # http://localhost:5173
 ```
-Then open the address it prints (usually http://localhost:5173). You'll need the `.env` from Step 3 in place.
 
----
+To try it on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address it prints.
 
-## What this app does *not* do (on purpose)
-- No payments or fine collection — handled offline.
-- No workshift/meal assignments.
-- Guest names are kept private, which is intentionally the opposite of the old "post names in Discord" clause. Decide separately whether this replaces that.
+Use a separate development Supabase project in `.env.local` so testing never touches real data.
 
----
+## Set up from scratch
+
+You need free [Supabase](https://supabase.com) and [Netlify](https://netlify.com) accounts.
+
+1. **Create a Supabase project** and save the database password.
+2. **Build the database** from the migrations:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push
+   ```
+3. **Add your keys.** Copy the Project URL and anon key from **Project Settings → API** into `.env`. The anon key is meant to be public. The service role key is only for backup scripts: never put it in frontend code or share it.
+4. **Create the manager account.** In Supabase, go to **Authentication → Users → Add user** and set an email and password. Sign in once at `/login`, then change that row's `role` to `manager` in **Table Editor → profiles**.
+5. **Add house members.** Add a row in `profiles` with a `display_name` for each person. They don't need accounts. To remove someone, set `active` to `false` instead of deleting them, so their visit history is kept.
+6. **Deploy.** Connect the GitHub repo to Netlify and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Site configuration → Environment variables**. Pushing to `main` deploys.
+7. **Make the door QR code** pointing to `your-site.netlify.app/add` and post it by the front door.
+
+## Tests and backups
+
+| Command | What it does |
+|---|---|
+| `npm test` | Frontend tests |
+| `npm run test:db` | Database tests (needs Docker and `npx supabase start`) |
+| `npm run build` | Production build |
+| `npm run backup` | Save the production tables to `backups/` |
+| `npm run restore` | Restore tables from a backup |
+
+Backups don't include the cleaning photos. Run a backup before any database change.
+
+## Troubleshooting
+
+**The "Who's hosting?" list is empty, or nothing loads.** Supabase pauses free projects after about a week without use. Open the Supabase dashboard, restore the project, wait a few minutes and reload.
+
+## What this app does not do
+
+- No payments or fine collection.
+- No workshift or meal assignments.
+- No notifications to hosts.
 
 ## License
 
-Copyright (c) 2026 Zewditu Herring. All rights reserved.
+Copyright (c) 2026 Zewditu Herring.
 
-This project is dual-licensed under your choice of:
-
-- [MIT License](LICENSE-MIT)
-- [Apache License, Version 2.0](LICENSE-APACHE)
-
-You may use this software under the terms of either license.
+Dual-licensed under your choice of the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE).
