@@ -170,7 +170,10 @@ export default function Calendar() {
       let start = range.start
       let end = ds
       if (ds < range.start) { start = ds; end = range.start }
-      else if (ds === range.start) { end = ds }
+      else if (ds === range.start) {
+        setStatus({ state: 'error', msg: 'The guest room is booked for at least one night. Pick a later check-out date. For a day visit in your own room, use Sign in a guest.' })
+        return
+      }
 
       if (rangeHasConflict(start, end)) {
         setStatus({ state: 'error', msg: 'Some of those dates are already booked. Please pick dates that are open.' })

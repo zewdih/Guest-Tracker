@@ -3,7 +3,7 @@
 --  "Does each function do what it's supposed to?"
 -- =====================================================================
 begin;
-select plan(17);
+select plan(20);
 
 -- ----- Functions exist -----
 
@@ -21,6 +21,26 @@ select has_function('public', 'cleaning_bookings', 'cleaning_bookings() exists')
 select has_function('public', 'submit_cleaning', 'submit_cleaning() exists');
 select has_function('public', 'guest_room_cleanings', 'guest_room_cleanings() exists');
 select has_function('public', 'cleaning_overview', 'cleaning_overview() exists');
+
+select has_function('public', 'house_today', 'house_today() exists');
+
+-- ----- house clock runs on California time, not UTC -----
+
+select is(
+  public.house_today(),
+  (now() at time zone 'America/Los_Angeles')::date,
+  'house_today() is today in California time'
+);
+
+-- ----- submit_booking enforces the one-night minimum -----
+-- (the date rule is inside the function, so check its source: a real call
+--  would first need a signed-up host from the roster)
+
+select matches(
+  pg_get_functiondef('public.submit_booking(text,text,text,date,date,uuid,text)'::regprocedure),
+  'p_departure_date <= p_arrival_date',
+  'submit_booking rejects departure on or before arrival (one-night minimum)'
+);
 
 -- ----- submit_guest rejects short phone -----
 

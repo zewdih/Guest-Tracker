@@ -393,6 +393,22 @@ create policy "managers all bookings" on public.bookings
 -- 10b. BLOCKED DATES  (public function — shows which dates are taken)
 --      Returns only dates, no personal info. Safe for public use.
 -- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------------
+-- House clock: today's date in California time. The database runs on UTC,
+-- whose date rolls over at 4pm Pacific, so current_date made tomorrow's
+-- stay look "finished" the evening before. Mirrors submit_booking's check.
+-- ---------------------------------------------------------------------
+create or replace function public.house_today()
+returns date
+language sql
+stable
+set search_path = public
+as $$
+  select (now() at time zone 'America/Los_Angeles')::date;
+$$;
+
+grant execute on function public.house_today() to anon, authenticated;
+
 create or replace function public.blocked_dates()
 returns table (blocked_date date)
 language sql
@@ -405,7 +421,7 @@ as $$
     cross join lateral generate_series(b.arrival_date, b.departure_date, '1 day'::interval) d
     left join public.visits v on b.visit_id = v.id
   where b.status = 'confirmed'
-    and b.departure_date >= current_date
+    and b.departure_date >= public.house_today()
     and (b.visit_id is null or v.closed_at is null);
 $$;
 
@@ -470,8 +486,8 @@ begin
     raise exception 'Please enter a valid phone number for the guest.';
   end if;
 
-  if p_departure_date < p_arrival_date then
-    raise exception 'Check-out date cannot be before check-in date.';
+  if p_departure_date <= p_arrival_date then
+    raise exception 'The guest room is booked for at least one night. For a day visit in your own room, use Sign in a guest.';
   end if;
 
   -- House rule: no same-day self-booking — the guest room needs at least a
@@ -564,7 +580,7 @@ as $$
   from public.bookings
   where lower(booker_email) = lower(trim(p_email))
     and status = 'confirmed'
-    and departure_date >= current_date
+    and departure_date >= public.house_today()
   order by arrival_date;
 $$;
 
@@ -891,8 +907,8 @@ as $$
   from public.guest_room_stays() s
     left join public.cleanings c on c.booking_id = s.booking_id
   where lower(s.booker_email) = lower(trim(p_email))
-    and s.end_date <= current_date
-    and s.end_date >= current_date - 14
+    and s.end_date <= public.house_today()
+    and s.end_date >= public.house_today() - 14
   order by s.end_date desc;
 $$;
 
@@ -914,8 +930,8 @@ begin
   return exists (
     select 1 from public.guest_room_stays() s
     where s.booking_id = p_folder::uuid
-      and s.end_date <= current_date
-      and s.end_date >= current_date - 14
+      and s.end_date <= public.house_today()
+      and s.end_date >= public.house_today() - 14
   );
 exception when invalid_text_representation then
   return false;
@@ -949,10 +965,10 @@ begin
   if not found then
     raise exception 'Booking not found for that email.';
   end if;
-  if v_stay.end_date > current_date then
+  if v_stay.end_date > public.house_today() then
     raise exception 'You can log the cleaning once your guest has left.';
   end if;
-  if v_stay.end_date < current_date - 14 then
+  if v_stay.end_date < public.house_today() - 14 then
     raise exception 'This stay is too old to log a cleaning for.';
   end if;
   if p_photo_path is null or split_part(p_photo_path, '/', 1) <> p_booking_id::text
@@ -1011,8 +1027,8 @@ as $$
         select s.end_date, s.clean_by, c.status, c.cleaned_at
         from public.guest_room_stays() s
           left join public.cleanings c on c.booking_id = s.booking_id
-        where s.end_date <= current_date
-          and s.end_date >= current_date - 14
+        where s.end_date <= public.house_today()
+          and s.end_date >= public.house_today() - 14
         order by s.end_date desc
         limit 1
       ) latest
@@ -1058,8 +1074,8 @@ begin
            s.clean_by, c.cleaned_at, c.photo_path, c.status, c.reviewed_at
     from public.guest_room_stays() s
       left join public.cleanings c on c.booking_id = s.booking_id
-    where s.end_date <= current_date
-      and s.end_date >= current_date - 30
+    where s.end_date <= public.house_today()
+      and s.end_date >= public.house_today() - 30
     order by s.end_date desc;
 end;
 $$;
